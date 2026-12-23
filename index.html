@@ -45,8 +45,12 @@ table{border-collapse:collapse;table-layout:fixed;width:100%;margin:4px 0}tr>th:
 .tape .known{background:#cfe4fb}.tape .unknown,.whole.unknown{background:#ffd9a8}
 .pad{display:block;width:100%;touch-action:none;cursor:crosshair;border:2px solid #999;border-radius:10px;background-color:#fff;background-image:linear-gradient(#e3e3e3 1px,transparent 1px),linear-gradient(90deg,#e3e3e3 1px,transparent 1px);background-size:32px 32px}
 .padhead{display:flex;justify-content:space-between;align-items:center;margin:8px 0 4px}
-#sheet{display:none}
-@media print{body>*:not(#sheet){display:none!important}body{background:#fff}#sheet{display:block;color:#000}#sheet .card{box-shadow:none;break-inside:avoid;border-bottom:1px solid #999;border-radius:0}#sheet svg{max-width:260px}.pchoice{display:inline-block;margin:4px 14px 4px 0;vertical-align:top}#sheet .pchoice svg{max-width:160px}.ansline{margin:0 0 56px}}
+#sheet{display:none;background:#fff;color:#000}#sheet.render{display:block;position:absolute;left:-10000px;top:0;width:730px}
+#sheet .card{box-shadow:none;border-bottom:1px solid #999;border-radius:0;margin:0}#sheet svg{max-width:260px}.pchoice{display:inline-block;margin:4px 14px 4px 0;vertical-align:top}#sheet .pchoice svg{max-width:160px}.ansline{margin:0 0 56px}
+#preview{position:fixed;inset:0;z-index:10000;background:var(--bg);overflow:auto;padding:12px calc(12px + env(safe-area-inset-right)) 24px}#preview .bar{max-width:600px;margin:auto}#preview img{display:block;width:100%;max-width:600px;margin:10px auto;border:1px solid #999;-webkit-touch-callout:default}
+body{padding-bottom:64px}
+.apple{position:fixed;left:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:9999;background:#fff;color:var(--c);border:2px solid var(--c);border-radius:24px;padding:4px 14px;font-size:.95rem;font-weight:bold;text-decoration:none;box-shadow:0 2px 8px #0003}
+@media print{body{background:#fff;padding:0}body>*:not(#sheet){display:none!important}#sheet{display:block}#sheet .card{break-inside:avoid}}
 </style>
 </head>
 <body>
@@ -805,8 +809,93 @@ function printSheet(k){
   }
   let sheet=document.getElementById('sheet');
   if(!sheet){ sheet=document.createElement('div'); sheet.id='sheet'; document.body.append(sheet); }
-  sheet.innerHTML=html; menu(); window.print();
+  sheet.innerHTML=html; menu(); openPrint(NAMES[grade][k]);
 }
+
+// ===== 印刷:ホーム画面のアプリでは window.print() が 動かないので、PDFを作って 共有メニューから 印刷する =====
+const PW=794, PH=1123, MARGIN=32, SCALE=2;
+// 画面の 部品を canvas に 描きうつす
+async function paint(ctx,el,o){
+  const st=getComputedStyle(el); if(st.display==='none') return;
+  const r=el.getBoundingClientRect(), x=r.left-o.x, y=r.top-o.y, w=r.width, h=r.height;
+  if(el.tagName.toLowerCase()==='svg'){
+    const c=el.cloneNode(true); c.setAttribute('xmlns','http://www.w3.org/2000/svg'); c.setAttribute('width',w*SCALE); c.setAttribute('height',h*SCALE); c.removeAttribute('style'); c.setAttribute('font-family','sans-serif');
+    const img=new Image(); img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(c));
+    await new Promise(ok=>{img.onload=img.onerror=ok;});
+    if(img.naturalWidth) ctx.drawImage(img,x,y,w,h);
+    return;
+  }
+  const bg=st.backgroundColor;
+  if(bg!=='transparent'&&!/, 0\)$/.test(bg)){ ctx.fillStyle=bg; ctx.fillRect(x,y,w,h); }
+  const line=(side,x1,y1,x2,y2)=>{const n=parseFloat(st[`border${side}Width`]); if(!n||st[`border${side}Style`]==='none') return;
+    ctx.strokeStyle=st[`border${side}Color`]; ctx.lineWidth=n; ctx.setLineDash(st[`border${side}Style`]==='dashed'?[5,4]:[]); ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke(); ctx.setLineDash([]);};
+  line('Top',x,y,x+w,y); line('Bottom',x,y+h,x+w,y+h); line('Left',x,y,x,y+h); line('Right',x+w,y,x+w,y+h);
+  for(const n of el.childNodes){
+    if(n.nodeType===1) await paint(ctx,n,o);
+    else if(n.nodeType===3&&n.textContent.trim()){
+      ctx.font=`${st.fontStyle} ${st.fontWeight} ${st.fontSize} ${st.fontFamily}`; ctx.fillStyle=st.color; ctx.textBaseline='middle';
+      const t=n.textContent, range=document.createRange(); let at=0;
+      for(const ch of t){ range.setStart(n,at); range.setEnd(n,at+=ch.length); const c=range.getClientRects()[0];
+        if(c&&ch.trim()) ctx.fillText(ch,c.left-o.x,c.top-o.y+c.height/2); }
+    }
+  }
+}
+async function makePages(){
+  const sheet=document.getElementById('sheet'); sheet.classList.add('render');
+  const pages=[]; let canvas, ctx, top;
+  const close=()=>{ if(canvas){ pages.push(canvas.toDataURL('image/jpeg',.9)); canvas.width=0; } };
+  const open=()=>{ close(); canvas=document.createElement('canvas'); canvas.width=PW*SCALE; canvas.height=PH*SCALE; ctx=canvas.getContext('2d');
+    ctx.fillStyle='#fff'; ctx.fillRect(0,0,canvas.width,canvas.height); ctx.scale(SCALE,SCALE); top=MARGIN; };
+  open();
+  for(const block of sheet.children){
+    const r=block.getBoundingClientRect(), k=Math.min(1,(PH-MARGIN*2)/r.height);
+    if(top+r.height*k>PH-MARGIN && top>MARGIN) open();
+    ctx.save(); ctx.translate(MARGIN,top); ctx.scale(k,k); await paint(ctx,block,{x:r.left,y:r.top}); ctx.restore();
+    top+=r.height*k+8;
+  }
+  close(); sheet.classList.remove('render');
+  return pages;
+}
+// JPEGの ページを ならべた PDF
+function makePdf(pages){
+  const parts=[], offsets=[]; let size=0;
+  const put=t=>{const b=typeof t==='string'?new TextEncoder().encode(t):t; parts.push(b); size+=b.length;};
+  const obj=(n,body,data)=>{offsets[n]=size; put(`${n} 0 obj\n${body}\n`); if(data){put('stream\n'); put(data); put('\nendstream\n');} put('endobj\n');};
+  put('%PDF-1.4\n');
+  obj(1,'<</Type/Catalog/Pages 2 0 R>>');
+  obj(2,`<</Type/Pages/Count ${pages.length}/Kids[${pages.map((p,n)=>(3+n*3)+' 0 R').join(' ')}]>>`);
+  pages.forEach((url,n)=>{
+    const id=3+n*3, jpg=Uint8Array.from(atob(url.split(',')[1]),c=>c.charCodeAt(0)), draw='q 595 0 0 842 0 0 cm /P Do Q';
+    obj(id,`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</XObject<</P ${id+2} 0 R>>>>/Contents ${id+1} 0 R>>`);
+    obj(id+1,`<</Length ${draw.length}>>`,draw);
+    obj(id+2,`<</Type/XObject/Subtype/Image/Width ${PW*SCALE}/Height ${PH*SCALE}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpg.length}>>`,jpg);
+  });
+  const start=size, count=offsets.length;
+  put(`xref\n0 ${count}\n0000000000 65535 f \n`+offsets.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<</Size ${count}/Root 1 0 R>>\nstartxref\n${start}\n%%EOF`);
+  return new Blob(parts,{type:'application/pdf'});
+}
+let printFile=null;
+async function openPrint(name){
+  closePrint();
+  const v=document.createElement('div'); v.id='preview';
+  v.innerHTML=R('<div class="bar"><p class="msg">プリントを 作っています…</p></div>'); document.body.append(v);
+  try{
+    const pages=await makePages();
+    printFile=new File([makePdf(pages)],'print.pdf',{type:'application/pdf'});
+    v.innerHTML=R(`<div class="bar"><button class="main" onclick="doPrint()">🖨 {印刷|いんさつ}する</button><p id="printmsg" style="text-align:center;font-size:.9rem">共有メニューが 出たら「プリント」を えらんでね</p><button onclick="closePrint()">とじる</button></div>`)+pages.map(u=>`<img src="${u}" alt="プリント">`).join('');
+  }catch(e){
+    document.getElementById('sheet').classList.remove('render');
+    v.innerHTML=R('<div class="bar"><p class="msg ng">プリントを 作れませんでした。</p><button onclick="window.print()">ふつうの {印刷|いんさつ}を ためす</button> <button onclick="closePrint()">とじる</button></div>');
+  }
+}
+// ボタンを おした その場で 呼ぶ(iPhoneは あとから 呼ぶと 開かない)
+function doPrint(){
+  const touch=navigator.maxTouchPoints>1;
+  if(touch&&navigator.canShare&&navigator.canShare({files:[printFile]}))
+    navigator.share({files:[printFile]}).catch(e=>{ if(e.name!=='AbortError') document.getElementById('printmsg').textContent='共有メニューを開けませんでした。Safariで開いて、もう一度おしてください。'; });
+  else window.print();
+}
+function closePrint(){ const v=document.getElementById('preview'); if(v) v.remove(); }
 
 function menu(){
   app.innerHTML=R(`<div class="card menu"><p>{問題|もんだい}の しゅるいを えらぼう(5{問|もん}ずつ)</p>${
@@ -1020,5 +1109,6 @@ document.addEventListener('keydown',e=>{
 });
 home();
 </script>
+<a class="apple" href="https://applers000.github.io/all-site/">🍎 にもどる</a>
 </body>
 </html>
