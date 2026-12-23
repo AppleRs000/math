@@ -20,7 +20,7 @@ button:disabled{opacity:.4;cursor:default}
 .screen{min-height:64px;border:3px solid var(--a);border-radius:12px;text-align:center;font-size:2rem;background:#fffaf5;margin:10px 0;padding:4px}
 .keys{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .keys button{font-size:1.5rem}
-.keys.num{grid-template-columns:repeat(3,1fr)}.keys.num button{grid-column:auto!important}.keys.num button:nth-child(14){grid-column:span 2!important}.keys.num button:nth-child(13){grid-column:span 3!important}
+.keys.num{grid-template-columns:repeat(3,1fr)}.keys.num button{grid-column:auto!important}
 .learn h2{font-size:1.15rem;color:var(--c)}.learn li{margin-bottom:8px}.learn ul{padding-left:1.2em}.learn b{color:var(--a)}
 .keys .op{background:#e8f0ef}
 .keys .box{background:var(--a);border-color:var(--a);color:#fff}
@@ -32,6 +32,11 @@ button:disabled{opacity:.4;cursor:default}
 .tape span{border-right:2px solid #2c2a25;padding:4px 0;min-width:3.6em;overflow:hidden}
 .tape span:last-child{border:0}
 rt{font-size:.5em}
+.system{display:flex;justify-content:center;align-items:center;gap:6px;text-align:left}.brace{font-size:4.2rem;font-weight:100;line-height:1}
+.graphs{display:grid;grid-template-columns:1fr 1fr;gap:8px}.graphs button{padding:2px}.graphs svg{display:block;pointer-events:none}
+.dels{grid-template-columns:1fr 1fr!important;margin-top:8px}.dels .del{grid-column:auto!important}
+#fb:not(:empty){margin-bottom:14px}
+.fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;line-height:1.2;margin:0 2px}.fr>span{padding:0 5px}.fr>span:first-child{border-bottom:2px solid currentColor}
 .answer{display:flex;gap:8px;align-items:center;margin:8px 0}.answer .screen{flex:1;margin:0;min-width:0}.answer .main{width:auto;margin:0;min-height:64px;font-size:1rem}
 .keys .del{grid-column:span 2;font-size:.95rem;white-space:nowrap}.keys.num .del{font-size:.95rem}
 .pic{display:block;margin:4px auto;max-width:100%}
@@ -40,6 +45,8 @@ table{border-collapse:collapse;table-layout:fixed;width:100%;margin:4px 0}tr>th:
 .tape .known{background:#cfe4fb}.tape .unknown,.whole.unknown{background:#ffd9a8}
 .pad{display:block;width:100%;touch-action:none;cursor:crosshair;border:2px solid #999;border-radius:10px;background-color:#fff;background-image:linear-gradient(#e3e3e3 1px,transparent 1px),linear-gradient(90deg,#e3e3e3 1px,transparent 1px);background-size:32px 32px}
 .padhead{display:flex;justify-content:space-between;align-items:center;margin:8px 0 4px}
+#sheet{display:none}
+@media print{body>*:not(#sheet){display:none!important}body{background:#fff}#sheet{display:block;color:#000}#sheet .card{box-shadow:none;break-inside:avoid;border-bottom:1px solid #999;border-radius:0}#sheet svg{max-width:260px}.pchoice{display:inline-block;margin:4px 14px 4px 0;vertical-align:top}#sheet .pchoice svg{max-width:160px}.ansline{margin:0 0 56px}}
 </style>
 </head>
 <body>
@@ -203,6 +210,13 @@ function val(t,v){
   if(!/^[\d+\-*/().]+$/.test(js)) return NaN;
   try{return Function('return '+js)();}catch(e){return NaN;}
 }
+// 正しいけれど、もとの式より 大きい数の 式か(2x+2y=20 など)
+function bigger(input,e,list){
+  const f=list?val8:grade===7?(t,v)=>val7(t,v.x):val;
+  const diff=(eq,v)=>{const [l,r]=eq.split('=');return f(l,v)-f(r,v);};
+  for(const v of list||[{x:2},{x:3},{x:5}]){ const d=diff(e,v); if(Math.abs(d)>1e-9) return Math.abs(diff(input,v)/d)>1+1e-9; }
+  return false;
+}
 function sameLetters(input,e){
   const letters=t=>(t.match(/[axy]/g)||[]).sort().join('');
   if(letters(input)!==letters(e) || input.includes('=')!==e.includes('=')) return false;
@@ -213,7 +227,7 @@ function sameLetters(input,e){
   const diff=(eq,v)=>{const [l,r]=eq.split('=');return val(l,v)-val(r,v);};
   if(letters(e)==='x'){
     if(parts.includes('x')) return false;   // x=720÷6 は {計算|けいさん}の {式|しき}
-    return [1,-1].some(sign=>samples.every(x=>near(diff(input,{x}),sign*diff(e,{x}))));
+    return multipleOf(x=>diff(input,{x}),x=>diff(e,{x}),[1,-1,2,-2,0.5,-0.5]);
   }
   return samples.every(x=>{const y=val(e.split('=')[1],{x});
     return near(diff(input,{x,y}),0) && !near(diff(input,{x,y:y+1}),0);});
@@ -269,7 +283,7 @@ const Q7 = {
   {q:'1本80円のえんぴつx本と、120円のノート1冊を買うと、600円でした。',e:'80x+120=600',n:6,t:'えんぴつの代金+ノートの代金=全部の代金'},
   {q:'あめをx人に配ります。6個ずつ配ると4個余り、7個ずつ配ると3個たりません。',e:'6x+4=7x−3',n:7,t:'あめの数を、2通りの式で表して=で結ぶ'},
   {q:'父は42歳、子は12歳です。x年後に、父の年齢が子の年齢の3倍になります。',e:'42+x=3(12+x)',n:3,t:'x年後の父の年齢=x年後の子の年齢×3'},
-  {q:'たてがxcm、横がたてより3cm長い長方形の、周の長さは22cmです。',e:'2x+2(x+3)=22',n:4,t:'たて2本分+横2本分=周の長さ'}],
+  {q:'たてがxcm、横がたてより3cm長い長方形の、周の長さは22cmです。',e:'2x+2(x+3)=22',n:4,t:'たて2本分+横2本分=周の長さ',half:true}],
  D:[
   {k:2,inv:false,c:['y=2x','y=−2x','y=x/2','y=2/x']},
   {k:-3,inv:false,c:['y=3x','y=−3x','y=−3/x','y=x−3']},
@@ -277,6 +291,59 @@ const Q7 = {
   {k:-4,inv:true,c:['y=−4x','y=4/x','y=x−4','y=−4/x']},
   {k:0.5,inv:false,c:['y=2x','y=x/2','y=2/x','y=−x/2']}]
 };
+// 中1の追加  c=選択肢 ans=正解
+Object.assign(Q7,{
+ E:[
+  {e:'a×3×b',c:['3ab','ab3','a3b','3+ab'],ans:'3ab',t:'×は省き、数を文字の前に書く'},
+  {e:'x÷5',c:['x/5','5/x','5x','x−5'],ans:'x/5',t:'÷は使わず、分数の形で書く'},
+  {e:'(x+y)×(−2)',c:['−2(x+y)','(x+y)−2','−2x+y','x+y−2'],ans:'−2(x+y)',t:'かっこはひとまとまり。数をかっこの前に書く'},
+  {e:'a×a×a',c:['a³','3a','a+3','3+a'],ans:'a³',t:'同じ文字の積は、指数を使って書く'},
+  {e:'a−b÷4',c:['a−b/4','(a−b)/4','a−4/b','a−4b'],ans:'a−b/4',t:'わり算はbだけ。a−の部分はそのまま'}],
+ F:[
+  {e:'3x+5',when:'x=−2',n:-1,t:'3×(−2)+5 と、かっこをつけて代入する'},
+  {e:'10−a',when:'a=−4',n:14,t:'10−(−4) と、かっこをつけて代入する'},
+  {e:'x²',when:'x=−5',n:25,t:'(−5)×(−5) を計算する'},
+  {e:'−x+1',when:'x=−6',n:7,t:'−x は (−1)×x'},
+  {e:'2a−7',when:'a=3',n:-1,t:'2a は 2×a'}],
+ G:[
+  {q:'1個a円のパン3個の代金は、b円です。',c:['3a=b','a+3=b','3a>b','3b=a'],ans:'3a=b',t:'等しい関係は = で表す'},
+  {q:'xを2倍して3をひいた数は、10より大きい。',c:['2x−3>10','2x−3≧10','2x−3<10','2(x−3)>10'],ans:'2x−3>10',t:'「より大きい」は、その数をふくまない'},
+  {q:'1本x円のペン5本の代金は、500円以下です。',c:['5x≦500','5x<500','5x≧500','x+5≦500'],ans:'5x≦500',t:'「以下」は、その数をふくむ'},
+  {q:'a人から8人帰ると、残りはb人より少ない。',c:['a−8<b','a−8≦b','a−8>b','8−a<b'],ans:'a−8<b',t:'「より少ない」は、その数をふくまない'},
+  {q:'xの3倍に4をたすと、y以上になります。',c:['3x+4≧y','3x+4>y','3x+4≦y','3(x+4)≧y'],ans:'3x+4≧y',t:'「以上」は、その数をふくむ'}],
+ H:[
+  {e:'x：6＝2：3',n:4,t:'a：b＝c：d なら ad＝bc'},
+  {e:'3：x＝9：12',n:4,t:'外側の項の積＝内側の項の積'},
+  {e:'5：8＝x：24',n:15,t:'8×x＝5×24'},
+  {e:'x：(x+3)＝2：3',n:6,t:'3x＝2(x+3)'},
+  {e:'4：7＝12：x',n:21,t:'4×x＝7×12'}],
+ I:[
+  {q:'点Aの座標はどれ？',pt:[3,-2],c:['(3, −2)','(−2, 3)','(3, 2)','(−3, −2)'],ans:'(3, −2)',t:'(x座標, y座標)の順に読む'},
+  {q:'点Aの座標はどれ？',pt:[-4,1],c:['(−4, 1)','(1, −4)','(4, 1)','(−4, −1)'],ans:'(−4, 1)',t:'左はxが負、上はyが正'},
+  {q:'点Aの座標はどれ？',pt:[0,-5],c:['(0, −5)','(−5, 0)','(0, 5)','(−5, −5)'],ans:'(0, −5)',t:'y軸上の点は、x座標が0'},
+  {q:'y=2x で、xの変域が −1≦x≦3 のとき、yの変域は？',k:2,range:[-1,3],c:['−2≦y≦6','−1≦y≦3','2≦y≦6','−6≦y≦2'],ans:'−2≦y≦6',t:'xの両端の値を代入する'},
+  {q:'y=−x で、xの変域が −2≦x≦4 のとき、yの変域は？',k:-1,range:[-2,4],c:['−4≦y≦2','−2≦y≦4','2≦y≦4','−4≦y≦−2'],ans:'−4≦y≦2',t:'比例定数が負だと、大小が入れかわる'}]
+});
+// 教科書の順に ならべる
+{const o={...Q7}; for(const k in Q7) delete Q7[k]; for(const k of 'EFAGBHCDI') Q7[k]=o[k];}
+
+// ④ 分数は 上下に 書く
+const frac=t=>String(t).replace(/\(([^()]+)\)\/(\w+)|(\w+²?)\/(\w+)/g,(m,a,b,c,d)=>`<span class="fr"><span>${a||c}</span><span>${b||d}</span></span>`);
+function drawPick(){
+  const p=cur(); shuffle(p.c);
+  app.innerHTML=R(`<div class="card"><p>${NAMES[grade][kind]}　${i+1}／${order.length}</p>${p.e?`<div class="screen">${p.e}</div><p><b>文字式の表し方で書くと？</b></p>`:`<p>${p.q}</p>`}`)
+    +(p.pt||p.range||p.line||p.quad?graph7(p):'')
+    +`<div class="menu">${p.c.map((c,n)=>`<button onclick="choosePick(${n})">${frac(c)}</button>`).join('')}</div>
+    <div id="fb"></div><button onclick="menu()" style="margin-top:12px">やめる</button></div>`;
+}
+function choosePick(n){
+  if(done) return;
+  const p=cur(), fb=document.getElementById('fb');
+  if(p.c[n]!==p.ans){ missed=true; fb.innerHTML=R(`<p class="msg ng">もう一度。</p><p class="hint">ヒント：考え方<br><b>${p.t}</b></p>`); return; }
+  if(!missed) score++;
+  done=true;
+  fb.innerHTML=R(`<p class="msg ok">せいかい！</p><p>${p.t}</p><button class="main" onclick="next()">${i<order.length-1?'つぎの問題':'結果を見る'}</button>`);
+}
 const answerD=p=>p.inv?`y=${p.k<0?'−':''}${Math.abs(p.k)}/x`:p.k===0.5?'y=x/2':`y=${p.k<0?'−':''}${Math.abs(p.k)}x`;
 
 // 中学の式(3x や 2(x+3) は かけ算)
@@ -301,24 +368,29 @@ function check7(input,p){
   const parts=input.split('=');
   if(parts.length!==2 || parts.includes('x') || !input.includes('x')) return false;
   const diff=(eq,k)=>{const [l,r]=eq.split('=');return val7(l,k)-val7(r,k);};
-  return [1,-1].some(sign=>SAMPLES.every(k=>near(diff(input,k),sign*diff(p.e,k))));
+  return multipleOf(k=>diff(input,k),k=>diff(p.e,k),[1,-1,2,-2,0.5,-0.5]);
+}
+function multipleOf(f,g,allow=[1,-1]){
+  const base=SAMPLES.find(k=>!near(g(k),0)), c=f(base)/g(base);
+  return allow.some(a=>near(c,a)) && SAMPLES.every(k=>near(f(k),c*g(k)));
 }
 
 function graph7(p){
-  const X=x=>155+x*23, Y=y=>155-y*23, f=x=>p.inv?p.k/x:p.k*x;
+  const X=x=>155+x*23, Y=y=>155-y*23, f=x=>p.quad?p.k*x*x:p.inv?p.k/x:p.k*x+(p.b||0);
   let g='<svg viewBox="0 0 310 310" style="width:100%" role="img" aria-label="グラフ"><defs><clipPath id="area"><rect x="17" y="17" width="276" height="276"/></clipPath></defs>';
   for(let n=-6;n<=6;n++){ g+=`<line x1="${X(n)}" y1="17" x2="${X(n)}" y2="293" stroke="#ddd"/><line x1="17" y1="${Y(n)}" x2="293" y2="${Y(n)}" stroke="#ddd"/>`;
     if(n&&n%2===0) g+=`<text x="${X(n)}" y="168" text-anchor="middle" font-size="11">${n}</text><text x="150" y="${Y(n)+4}" text-anchor="end" font-size="11">${n}</text>`; }
   g+='<path d="M17 155H297M155 297V13" stroke="#2c2a25" stroke-width="2"/><text x="298" y="152" font-size="13">x</text><text x="160" y="12" font-size="13">y</text><text x="142" y="169" font-size="11">O</text>';
   const line=(a,b)=>{const pts=[];for(let n=0;n<=120;n++){const x=a+(b-a)*n/120;pts.push(X(x)+','+Y(f(x)));}g+=`<polyline clip-path="url(#area)" points="${pts.join(' ')}" fill="none" stroke="#c0621f" stroke-width="2.5"/>`;};
-  if(p.inv){line(-6,-0.3);line(0.3,6);} else line(-6,6);
-  for(let x=-6;x<=6;x++){const y=x?f(x):(p.inv?NaN:0); if(Number.isInteger(y)&&Math.abs(y)<=6) g+=`<circle cx="${X(x)}" cy="${Y(y)}" r="3.5" fill="#c0621f"/>`;}
+  if(p.pt){ const [a,b]=p.pt; return g+`<circle cx="${X(a)}" cy="${Y(b)}" r="5" fill="#c0621f"/><text x="${X(a)+7}" y="${Y(b)-7}" font-size="15" font-weight="bold">A</text></svg>`; }
+  if(p.range) line(...p.range); else if(p.inv){line(-6,-0.3);line(0.3,6);} else line(-6,6);
+  for(let x=p.range?p.range[0]:-6;x<=(p.range?p.range[1]:6);x++){const y=x||!p.inv?f(x):NaN; if(Number.isInteger(y)&&Math.abs(y)<=6) g+=`<circle cx="${X(x)}" cy="${Y(y)}" r="3.5" fill="#c0621f"/>`;}
   return g+'</svg>';
 }
 function drawFormula(){
-  const p=cur();
+  const p=cur(); shuffle(p.c);
   app.innerHTML=R(`<div class="card"><p>${NAMES[grade][kind]}　${i+1}／${order.length}</p>`)+graph7(p)
-    +`<p><b>このグラフの式はどれ？</b></p><div class="menu">${p.c.map((c,n)=>`<button onclick="chooseFormula(${n})">${c}</button>`).join('')}</div>
+    +`<p><b>このグラフの式はどれ？</b></p><div class="menu">${p.c.map((c,n)=>`<button onclick="chooseFormula(${n})">${frac(c)}</button>`).join('')}</div>
     <div id="fb"></div><button onclick="menu()" style="margin-top:12px">やめる</button></div>`;
 }
 function chooseFormula(n){
@@ -330,14 +402,319 @@ function chooseFormula(n){
   done=true;
   fb.innerHTML=R(`<p class="msg ok">せいかい！</p><p>${p.inv?'反比例：x×y がいつも '+String(p.k).replace('-','−'):'比例：原点を通る直線'}</p><button class="main" onclick="next()">${i<order.length-1?'つぎの問題':'結果を見る'}</button>`);
 }
+// 中2  A:式の計算  B:連立方程式  C:文章題  D:一次関数  E:グラフ
+const Q8 = {
+ A:[
+  {src:'(3x+2y)+(x−5y)',e:'4x−3y',t:'同類項(文字の部分が同じ項)をまとめる'},
+  {src:'(5a−b)−(2a−3b)',e:'3a+2b',t:'ひくかっこをはずすと、符号が変わる'},
+  {src:'2(x+3y)−(x−y)',e:'x+7y',t:'分配法則でかっこをはずしてから、まとめる'},
+  {src:'2a×3b',e:'6ab',t:'係数の積に、文字の積をかける'},
+  {src:'12xy÷3x',e:'4y',t:'係数どうし、同じ文字どうしで約分する'}],
+ B:[
+  {eq:['x+y=5','x−y=1'],x:3,y:2,t:'2つの式をたすと、yが消える(加減法)'},
+  {eq:['2x+y=7','x+y=4'],x:3,y:1,t:'上の式から下の式をひくと、yが消える'},
+  {eq:['3x+2y=4','x−2y=12'],x:4,y:-4,t:'2つの式をたすと、yが消える'},
+  {eq:['y=2x−1','3x+y=9'],x:2,y:3,t:'上の式を下の式に代入する(代入法)'},
+  {eq:['4x−3y=1','2x+y=13'],x:4,y:5,t:'下の式を3倍して、上の式とたす'}],
+ C:[
+  {q:'1個100円のパンx個と、1個150円のドーナツy個を、合わせて10個買うと、代金は1200円でした。',eq:['x+y=10','100x+150y=1200'],x:6,y:4,t:'個数の式と、代金の式をつくる'},
+  {q:'大人1人x円、子ども1人y円の入館料は、大人2人と子ども3人で2100円、大人1人と子ども2人で1200円です。',eq:['2x+3y=2100','x+2y=1200'],x:600,y:300,t:'2通りの代金を、それぞれ式にする'},
+  {q:'つるがx羽、かめがyひきいます。合わせて12で、足の数は全部で34本です。',eq:['x+y=12','2x+4y=34'],x:7,y:5,t:'数の式と、足の本数の式をつくる'},
+  {q:'2つの数x、y(x>y)があります。和は25、差は7です。',eq:['x+y=25','x−y=7'],x:16,y:9,t:'和の式と、差の式をつくる'},
+  {q:'兄のカードx枚と弟のカードy枚は、合わせて50枚です。兄の枚数は、弟の3倍より2枚多いです。',eq:['x+y=50','x=3y+2'],x:38,y:12,t:'合計の式と、「3倍より2枚多い」の式をつくる'}],
+ D:[
+  {q:'y=3x−2 で、x=4 のときの y の値は？',n:10,t:'x に 4 を代入する'},
+  {q:'一次関数 y=−2x+5 の変化の割合は？',n:-2,t:'y=ax+b の変化の割合は a'},
+  {q:'y=2x+1 で、x が 1 から 4 まで増えるとき、y の増加量は？',n:6,t:'y の増加量＝変化の割合×x の増加量'},
+  {q:'傾きが 2 で、点(1, 5)を通る直線の切片は？',n:3,t:'y=2x+b に x=1、y=5 を代入する'},
+  {q:'直線 y=−x+4 が x 軸と交わる点の x 座標は？',n:4,t:'x 軸上では y=0'}],
+ E:[
+  {q:'このグラフの式はどれ？',line:true,k:2,b:1,c:['y=2x+1','y=x+2','y=2x−1','y=−2x+1'],ans:'y=2x+1',t:'切片は1。右へ1進むと上へ2進む'},
+  {q:'このグラフの式はどれ？',line:true,k:-1,b:3,c:['y=−x+3','y=x+3','y=−3x+1','y=−x−3'],ans:'y=−x+3',t:'切片は3。右下がりなので傾きは負'},
+  {q:'このグラフの式はどれ？',line:true,k:0.5,b:-2,c:['y=x/2−2','y=2x−2','y=x/2+2','y=−x/2−2'],ans:'y=x/2−2',t:'右へ2進むと上へ1進む'},
+  {q:'このグラフの式はどれ？',line:true,k:-2,b:-1,c:['y=−2x−1','y=2x−1','y=−x−2','y=−2x+1'],ans:'y=−2x−1',t:'切片は−1。右へ1進むと下へ2進む'},
+  {q:'このグラフの式はどれ？',line:true,k:3,b:-4,c:['y=3x−4','y=4x−3','y=−3x−4','y=3x+4'],ans:'y=3x−4',t:'切片は−4。右へ1進むと上へ3進む'}]
+};
+
+Object.assign(Q8,{
+ F:[
+  {src:'3a×2a',e:'6a²',t:'a×a は a² と書く'},
+  {src:'6a²b÷2a',e:'3ab',t:'分数の形にして、約分する'},
+  {src:'(−2x)²',e:'4x²',t:'(−2x)×(−2x) を計算する'},
+  {src:'x²y÷x',e:'xy',t:'x² は x×x。1つ約分する'},
+  {src:'8a²÷(−4a)',e:'−2a',t:'係数の符号に気をつけて、約分する'}],
+ G:[
+  {q:'2点(1, 3)、(3, 7)を通る直線の式は？',e:'y=2x+1',t:'まず傾き(yの増加量÷xの増加量)を求める'},
+  {q:'2点(0, 4)、(2, 0)を通る直線の式は？',e:'y=−2x+4',t:'x=0 の点から切片がわかる'},
+  {q:'傾きが3で、点(1, 1)を通る直線の式は？',e:'y=3x−2',t:'y=3x+b に点の座標を代入する'},
+  {q:'切片が−1で、点(2, 3)を通る直線の式は？',e:'y=2x−1',t:'y=ax−1 に点の座標を代入する'},
+  {q:'2点(−1, 5)、(2, −1)を通る直線の式は？',e:'y=−2x+3',t:'まず傾きを求め、次に切片を求める'}],
+ H:[
+  {q:'2直線 y=x+1 と y=−x+5 の交点の座標は？',seq:[['交点の x',2],['交点の y',3]],t:'2つの式を連立方程式として解く'},
+  {q:'2直線 y=2x−3 と y=x の交点の座標は？',seq:[['交点の x',3],['交点の y',3]],t:'y を消して、x の方程式にする'},
+  {q:'水そうに20Lの水が入っています。毎分3Lずつ入れると、8分後の水の量は何Lですか。',seq:[['水の量(L)',44]],t:'y=3x+20 に x=8 を代入する'},
+  {q:'基本料金が1000円で、通話1分ごとに20円かかります。30分通話したときの料金は何円ですか。',seq:[['料金(円)',1600]],t:'y=20x+1000 と表せる'},
+  {q:'20cmのろうそくが、1分間に2cmずつ短くなります。長さが6cmになるのは何分後ですか。',seq:[['何分後',7]],t:'y=−2x+20 に y=6 を代入する'}],
+ I:[
+  {e:'y=x+2',g:[[1,2],[-1,2],[1,-2],[2,1]],t:'切片が2で、右上がりの直線'},
+  {e:'y=−2x+1',g:[[-2,1],[2,1],[-2,-1],[-1,2]],t:'切片が1で、右へ1進むと下へ2進む'},
+  {e:'y=3x−3',g:[[3,-3],[3,3],[-3,3],[1,-3]],t:'切片が−3で、右へ1進むと上へ3進む'},
+  {e:'y=−x−2',g:[[-1,-2],[1,-2],[-1,2],[-2,-1]],t:'切片が−2で、右下がりの直線'},
+  {e:'y=2x',g:[[2,0],[-2,0],[1,2],[2,2]],t:'原点を通り、右へ1進むと上へ2進む'}],
+ J:[[2,1],[-1,3],[3,-2],[-2,-1],[1,-4]].map(([k,b])=>({line:true,k,b,seq:[['切片',b],['傾き',k]],q:'グラフを見て答えよう。',t:'切片は y軸との交点。傾きは、右へ1進むときに上下に進む量'})),
+ K:[
+  {q:'2x+y=5 を、y について解こう。',e:'y=−2x+5',t:'2x を右辺に移項する'},
+  {q:'x−y=3 を、y について解こう。',e:'y=x−3',t:'−y=−x+3 の両辺に −1 をかける'},
+  {q:'3x+y=−4 を、y について解こう。',e:'y=−3x−4',t:'3x を右辺に移項する'},
+  {q:'4x+2y=10 を、y について解こう。',e:'y=−2x+5',t:'移項してから、両辺を2でわる'},
+  {q:'y−5x=1 を、y について解こう。',e:'y=5x+1',t:'−5x を右辺に移項する'}],
+ L:[
+  {q:'連続する3つの整数を、真ん中の数を n として表すと？',c:['n−1, n, n+1','n, 2n, 3n','n, n+2, n+4','n−2, n, n+2'],ans:'n−1, n, n+1',t:'連続する整数は1ずつちがう'},
+  {q:'連続する3つの整数の和が3の倍数であることを説明します。和はどう表せますか。(真ん中を n)',c:['3n','3n+1','n+3','n³'],ans:'3n',t:'3×整数 の形なら、3の倍数'},
+  {q:'m を整数として、偶数を表すと？',c:['2m','2m+1','m+2','m²'],ans:'2m',t:'偶数は 2×整数'},
+  {q:'n を整数として、奇数を表すと？',c:['2n+1','2n','n+1','3n'],ans:'2n+1',t:'奇数は偶数より1大きい'},
+  {q:'十の位が a、一の位が b の2けたの自然数は？',c:['10a+b','ab','a+b','a+10b'],ans:'10a+b',t:'十の位の数は10倍する'}]
+});
+{const o={...Q8}; for(const k in Q8) delete Q8[k]; for(const k of 'AFKLBCDGHEIJ') Q8[k]=o[k];}
+
+// 式を見て グラフを えらぶ(g の 1つ目が 正解)
+function drawGraphPick(){
+  const p=cur(); const opts=shuffle(p.g.map((v,n)=>({graph:Array.isArray(v)?{line:true,k:v[0],b:v[1]}:{quad:true,k:v},ok:n===0})));
+  app.innerHTML=`<div class="card"><p>${NAMES[grade][kind]}　${i+1}／${order.length}</p><div class="screen">${frac(p.e)}</div><p><b>この式のグラフはどれ？</b></p>
+    <div class="graphs">${opts.map(o=>`<button data-ok="${o.ok?1:0}" onclick="chooseGraph(this.dataset.ok==='1')">${graph7(o.graph)}</button>`).join('')}</div>
+    <div id="fb"></div><button onclick="menu()" style="margin-top:12px">やめる</button></div>`;
+}
+function chooseGraph(ok){
+  if(done) return;
+  const p=cur(), fb=document.getElementById('fb');
+  if(!ok){ missed=true; fb.innerHTML=`<p class="msg ng">もう一度。</p><p class="hint">ヒント：考え方<br><b>${p.t}</b></p>`; return; }
+  if(!missed) score++;
+  done=true;
+  fb.innerHTML=`<p class="msg ok">せいかい！</p><p>${p.t}</p><button class="main" onclick="next()">${i<order.length-1?'つぎの問題':'結果を見る'}</button>`;
+}
+// 2つの文字の式を計算
+function val8(t,v){
+  const js=t.replace(/÷(\d*(?:[abxy]²?)+)/g,'÷($1)').replace(/([abxy])²/g,'$1$1').replace(/\)²/g,')**2').replace(/(\d|[abxy)])(?=[abxy(])/g,'$1*').replace(/[abxy]/g,c=>`(${v[c]})`).replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,' - ');
+  if(!/^[\d+\-*/(). ]+$/.test(js)) return NaN;
+  try{return Function('"use strict";return '+js)();}catch(e){return NaN;}
+}
+const PAIRS=[{a:2,b:3,x:2,y:3},{a:5,b:2,x:5,y:2},{a:7,b:11,x:7,y:11},{a:3,b:13,x:3,y:13}];
+function simplified8(t){
+  const seen=new Set();
+  return t.replace(/^−/,'').split(/[+−]/).every(u=>{
+    if(u==='1') u='定数1';
+    if(u==='定数1'){ if(seen.has('')) return false; seen.add(''); return true; }
+    const m=u.match(/^([2-9]|[1-9]\d+)?((?:[abxy]²?)*)$/); if(!m||!u) return false;
+    const list=m[2].match(/[abxy]²?/g)||[], names=list.map(v=>v[0]);
+    const key=[...list].sort().join('');
+    if(seen.has(key)||new Set(names).size!==names.length) return false;
+    seen.add(key); return true;
+  });
+}
+// 同じ方程式か(両辺を何倍かしたものも正解)
+function sameEq(input,e){
+  if(input.split('=').length!==2 || !/[xy]/.test(input)) return false;
+  const d=(t,v)=>{const [l,r]=t.split('=');return val8(l,v)-val8(r,v);};
+  const base=PAIRS.find(v=>Math.abs(d(e,v))>1e-9), c=d(input,base)/d(e,base);
+  return Number.isFinite(c) && Math.abs(c)>1e-9 && PAIRS.concat({a:0,b:0,x:0,y:0}).every(v=>Math.abs(d(input,v)-c*d(e,v))<1e-6);
+}
+
+let stage=0, first=-1, tries=0;   // 何番目の入力か / まちがえた回数
+function stages(){
+  if('AF'.includes(kind)) return ['式'];
+  if('GK'.includes(kind)) return ['y='];
+  if('HJ'.includes(kind)) return cur().seq.map(v=>v[0]);
+  return {B:['x','y'],C:['式1','式2','x','y'],D:['数']}[kind];
+}
+const system=a=>`<div class="screen system"><span class="brace">{</span><span>${a.join('<br>')}</span></div>`;  // ② 左に {
+function draw8(){
+  const p=cur(), now=stages()[stage];
+  step = 'HJD'.includes(kind)||now==='x'||now==='y' ? 'num' : 'expr';
+  let text, ask;
+  if('AF'.includes(kind)){ text=`<div class="screen">${p.src}</div>`; ask='計算して、できるだけ簡単にしよう。'; }
+  else if(kind==='B'){ text=system(p.eq); ask=`${now} の値は？`; }
+  else if(kind==='C'){ text=`<p>${p.q}</p>`+(stage>=2?system(p.eq):''); ask=stage===0?'1つ目の式をつくろう。':stage===1?'2つ目の式をつくろう。':`${now} の値は？`; }
+  else if('GK'.includes(kind)){ text=`<p>${p.q}</p>`; ask='「y=」から式を入力しよう。'; }
+  else if('HJ'.includes(kind)){ text=`<p>${p.q}</p>`+(p.line?graph7(p):''); ask=`${now} は？`; }
+  else { text=`<p>${p.q}</p>`; ask='答えを入力しよう。'; }
+  if(kind==='C'&&stage===1) text+=`<p>1つ目の式：${p.eq[first]}</p>`;
+  if(stage>0&&now==='y') text+=`<p>x=${String(p.x).replace('-','−')}</p>`;
+  const L='AF'.includes(kind)&&/a/.test(p.src)?['a','b']:['x','y'];
+  const extra='AF'.includes(kind)?['²']:kind==='C'||'GK'.includes(kind)?['=']:[];
+  const keys = step==='num' ? ['7','8','9','4','5','6','1','2','3','−','0'] : ['7','8','9','(','4','5','6',')','1','2','3','−',L[0],'0',L[1],'+',...extra];
+  app.innerHTML=`<div class="card"><p>${NAMES[grade][kind]}　${i+1}／${order.length}</p>${text}<p><b>${ask}</b></p>
+    <div class="padhead"><span>筆算スペース</span><button onclick="wipe()">線をけす</button></div><div id="padbox"></div>
+    <div class="answer"><div class="screen" id="scr" aria-live="polite"></div><button class="main" id="go" onclick="check()">こたえあわせ</button></div>
+    <div id="fb"></div>
+    <div class="keys ${step==='num'?'num':''}">${keys.map(c=>`<button ${c==='='||c==='²'?'style="grid-column:span 4" ':''}class="${'abxy'.includes(c)?'box':'÷×−+=()²'.includes(c)?'op':''}" onclick="press('${c}')">${c}</button>`).join('')}</div>
+    <div class="keys dels"><button class="del" onclick="back()">１つ けす</button><button class="del" onclick="clr()">ぜんぶ けす</button></div>
+    <button onclick="menu()" style="margin-top:12px">やめる</button></div>`;
+  document.getElementById('padbox').append(pad);
+  refresh();
+}
+function answer8(){
+  const p=cur(), now=stages()[stage];
+  if('AF'.includes(kind)||'GK'.includes(kind)) return p.e;
+  if('HJ'.includes(kind)) return p.seq[stage][1];
+  return now==='式1'?p.eq[0]: now==='式2'?p.eq[1-first]: now==='x'?p.x: now==='y'?p.y: p.n;
+}
+function advance8(msg){
+  tries=0;
+  if(stage<stages().length-1){ stage++; input=''; draw8(); document.getElementById('fb').innerHTML=msg; return; }
+  if(!missed) score++;
+  finish(msg);
+}
+// ② 連立方程式の ヒントは 段階で
+function hint8(){
+  const p=cur(), now=stages()[stage];
+  if(kind!=='B') return p.t;
+  if(now==='y') return ['x の値を、どちらかの式に代入しよう。','代入した式を、y の方程式として解こう。'][Math.min(tries-1,1)];
+  return ['どの文字を消す？ 係数がそろっている文字を探そう。',p.t,'1つの文字の方程式を解く。もう一方は、あとで代入して求める。'][Math.min(tries-1,2)];
+}
+function check8(){
+  const p=cur(), now=stages()[stage];
+  const same=(u,v)=>PAIRS.every(w=>Math.abs(val8(u,w)-val8(v,w))<1e-9);
+  let ok;
+  if(now==='式') ok=same(input,p.e) && simplified8(input);
+  else if(now==='y='){ const r=input.slice(2); ok=input.startsWith('y=') && !r.includes('y') && same(r,p.e.slice(2)) && simplified8(r); }
+  else if(now==='式1'){ first=p.eq.findIndex(e=>sameEq(input,e)); ok=first>=0; }
+  else if(now==='式2') ok=sameEq(input,p.eq[1-first]);
+  else ok=Number(input.replace('−','-'))===answer8();
+  const base=now==='式1'?p.eq[first]:now==='式2'?p.eq[1-first]:null;
+  if(ok&&base&&bigger(input,base,PAIRS)) return think(t=>sameEq(t,base),t=>bigger(t,base,PAIRS),base,advance8);
+  if(ok) return advance8('<p class="msg ok">せいかい！</p>');
+  missed=true; tries++;
+  document.getElementById('fb').innerHTML=`<p class="msg ng">もう一度。</p><p class="hint">ヒント${kind==='B'&&tries>1?tries>2?'③':'②':''}：考え方<br><b>${hint8()}</b></p><button onclick="reveal()">こたえを見る</button>`;
+}
+function reveal8(){
+  missed=true;
+  if(stages()[stage]==='式1') first=0;
+  advance8(`<p class="msg">こたえは ${String(answer8()).replace(/^-/,'−')} です。</p>`);
+}
+// ===== 中3 =====
+const roots=(q,a,b,t)=>({q,seq:a===b?[['解',a]]:[['1つ目の解',a],['2つ目の解',b]],t});
+const Q9={
+ A:[
+  {src:'(x+3)(x+5)',e:'x²+8x+15',t:'(x+a)(x+b) = x²+(a+b)x+ab'},
+  {src:'(x+4)²',e:'x²+8x+16',t:'(x+a)² = x²+2ax+a²'},
+  {src:'(x−5)²',e:'x²−10x+25',t:'(x−a)² = x²−2ax+a²'},
+  {src:'(x+7)(x−7)',e:'x²−49',t:'(x+a)(x−a) = x²−a²'},
+  {src:'(x−2)(x+6)',e:'x²+4x−12',t:'(x+a)(x+b) = x²+(a+b)x+ab。符号に注意'}],
+ B:[
+  {src:'x²+5x+6',e:'(x+2)(x+3)',t:'かけて6、たして5になる2つの数を探す'},
+  {src:'x²−9',e:'(x+3)(x−3)',t:'x²−a² = (x+a)(x−a)'},
+  {src:'x²−8x+16',e:'(x−4)²',t:'x²−2ax+a² = (x−a)²'},
+  {src:'x²+4x',e:'x(x+4)',t:'共通な文字 x をくくり出す'},
+  {src:'2x²−4x−30',e:'2(x+3)(x−5)',t:'まず共通な数2をくくり出し、かっこの中も因数分解する'}],
+ C:[
+  roots('(x−2)(x+5)=0 を解こう。',2,-5,'どちらかのかっこが0になる'),
+  roots('x²−7x+12=0 を解こう。',3,4,'左辺を因数分解する'),
+  roots('x²+6x+9=0 を解こう。',-3,-3,'(x+a)² の形にする。解は1つ'),
+  roots('x²=5x を解こう。',0,5,'x で両辺をわらない。移項して x をくくり出す'),
+  roots('x²−36=0 を解こう。',6,-6,'x²=36。2乗して36になる数は2つ')],
+ D:[
+  {q:'x²=7 を解こう。',c:['x=±√7','x=√7','x=±7','x=49'],ans:'x=±√7',t:'2乗して7になる数は、正と負の2つ'},
+  {q:'(x−1)²=5 を解こう。',c:['x=1±√5','x=±√5','x=−1±√5','x=6'],ans:'x=1±√5',t:'x−1=±√5 と考える'},
+  {q:'x²+3x+1=0 を解の公式で解こう。',c:['x=(−3±√5)/2','x=(3±√5)/2','x=(−3±√13)/2','x=−3±√5'],ans:'x=(−3±√5)/2',t:'x=<span class="fr"><span>−b±√(b²−4ac)</span><span>2a</span></span> に a=1、b=3、c=1 を代入する'},
+  {q:'2x²+5x+1=0 を解の公式で解こう。',c:['x=(−5±√17)/4','x=(−5±√17)/2','x=(5±√17)/4','x=(−5±√33)/4'],ans:'x=(−5±√17)/4',t:'分母は 2a=4。√の中は 25−8'},
+  {q:'x²−4x+1=0 を解こう。',c:['x=2±√3','x=4±√3','x=−2±√3','x=2±√5'],ans:'x=2±√3',t:'解の公式を使い、最後に約分する'}],
+ E:[
+  {q:'ある自然数を2乗すると、もとの数の3倍より10大きくなります。この自然数は？',seq:[['自然数',5]],t:'x²=3x+10'},
+  {q:'連続する2つの自然数の積が56です。小さいほうの数は？',seq:[['小さい数',7]],t:'x(x+1)=56'},
+  {q:'正方形の たてを3cm、横を5cm長くすると、面積が48cm²になります。もとの正方形の1辺は何cm？',seq:[['1辺(cm)',3]],t:'(x+3)(x+5)=48。長さは正の数'},
+  {q:'横がたてより4cm長い長方形の面積が45cm²です。たては何cm？',seq:[['たて(cm)',5]],t:'x(x+4)=45'},
+  {q:'地上から投げた球の x秒後の高さが 20x−5x² (m)です。高さが初めて15mになるのは何秒後？',seq:[['何秒後',1]],t:'20x−5x²=15 を解き、小さいほうの解を選ぶ'}],
+ F:[
+  {q:'y は x² に比例し、x=2 のとき y=12 です。y を x の式で表そう。',e:'y=3x²',t:'y=ax² に x=2、y=12 を代入する'},
+  {q:'y は x² に比例し、x=3 のとき y=−18 です。y を x の式で表そう。',e:'y=−2x²',t:'−18=9a を解く'},
+  {q:'y=ax² のグラフが点(1, 4)を通ります。式は？',e:'y=4x²',t:'4=a×1²'},
+  {q:'y は x² に比例し、x=−4 のとき y=16 です。式は？',e:'y=x²',t:'(−4)²=16 に注意する'},
+  {q:'1辺が xcm の立方体の表面積 ycm² を、x の式で表そう。',e:'y=6x²',t:'正方形の面が6つ'}],
+ G:[
+  {q:'y=2x² で、x=−3 のとき y の値は？',seq:[['y',18]],t:'(−3)²=9 を2倍する'},
+  {q:'y=x² で、x が 1 から 4 まで増加するときの変化の割合は？',seq:[['変化の割合',5]],t:'yの増加量 ÷ xの増加量'},
+  {q:'y=−2x² で、x が 1 から 3 まで増加するときの変化の割合は？',seq:[['変化の割合',-8]],t:'y は −2 から −18 に変わる'},
+  {q:'y=x² で、x の変域が −2≦x≦3 のときの y の変域は？',seq:[['yの最小値',0],['yの最大値',9]],t:'x=0 をふくむので、最小値は0'},
+  {q:'y=−x² で、x の変域が −1≦x≦2 のときの y の変域は？',seq:[['yの最小値',-4],['yの最大値',0]],t:'下に開くグラフ。x=0 のとき最大'}],
+ H:[1,-1,2,0.5,-0.5].map(k=>({quad:true,k,q:'このグラフの式はどれ？',c:['y=x²','y=−x²','y=2x²','y=x²/2','y=−x²/2'].filter((c,n)=>n===[1,-1,2,0.5,-0.5].indexOf(k)||n!==([1,-1,2,0.5,-0.5].indexOf(k)+1)%5),ans:['y=x²','y=−x²','y=2x²','y=x²/2','y=−x²/2'][[1,-1,2,0.5,-0.5].indexOf(k)],t:'x=2 のときの y を読み取る。上に開けば a は正、下に開けば負'})),
+ I:[
+  {e:'y=x²',g:[1,-1,2,0.5],t:'上に開き、(1, 1)を通る'},
+  {e:'y=−x²',g:[-1,1,-2,-0.5],t:'下に開き、(1, −1)を通る'},
+  {e:'y=2x²',g:[2,0.5,1,-2],t:'(1, 2)を通る。aが大きいほど開き方が小さい'},
+  {e:'y=−2x²',g:[-2,2,-1,-0.5],t:'下に開き、(1, −2)を通る'},
+  {e:'y=x²/2',g:[0.5,2,-0.5,1],t:'(2, 2)を通る'}]
+};
+
+// ( ) の中も これ以上 分けられない 積の形か
+function factored(t){
+  let depth=0;
+  for(const c of t.replace(/^−/,'')){ if(c==='(') depth++; else if(c===')') depth--; else if(!depth&&'+−'.includes(c)) return false; if(depth<0) return false; }
+  if(depth||!t.includes('(')) return false;
+  const gcd=(a,b)=>b?gcd(b,a%b):a;
+  return [...t.matchAll(/\(([^()]*)\)/g)].every(m=>{
+    const u=m[1]; if(u.includes('²')) return false;
+    const terms=u.replace(/^−/,'').split(/[+−]/);
+    if(terms.every(v=>v.includes('x'))&&terms.length>1) return false;
+    return terms.map(v=>parseInt(v)||1).reduce(gcd)===1;
+  });
+}
+const same9=(u,v)=>PAIRS.every(w=>Math.abs(val8(u,w)-val8(v,w))<1e-9);
+function stages9(){ const p=cur(); return p.seq?p.seq.map(v=>v[0]):[kind==='F'?'y=':'式']; }
+function draw9(){
+  const p=cur(), now=stages9()[stage];
+  step=p.seq?'num':'expr';
+  const text=p.src?`<div class="screen">${p.src}</div>`:`<p>${p.q}</p>`;
+  const ask=kind==='A'?'展開しよう。':kind==='B'?'因数分解しよう。':kind==='F'?'「y=」から式を入力しよう。':`${now} は？`;
+  const keys=step==='num'?['7','8','9','4','5','6','1','2','3','−','0']:['7','8','9','(','4','5','6',')','1','2','3','−','x','0','²','+',...(kind==='F'?['y','=']:[])];
+  app.innerHTML=`<div class="card"><p>${NAMES[grade][kind]}　${i+1}／${order.length}</p>${text}<p><b>${ask}</b></p>
+    ${stage&&kind==='C'?`<p>1つ目の解：${String(p.seq[first][1]).replace('-','−')}</p>`:''}
+    <div class="padhead"><span>筆算スペース</span><button onclick="wipe()">線をけす</button></div><div id="padbox"></div>
+    <div class="answer"><div class="screen" id="scr" aria-live="polite"></div><button class="main" id="go" onclick="check()">こたえあわせ</button></div>
+    <div id="fb"></div>
+    <div class="keys ${step==='num'?'num':''}">${keys.map(c=>`<button ${c==='y'||c==='='?'style="grid-column:span 2" ':''}class="${'xy'.includes(c)?'box':'−+=()²'.includes(c)?'op':''}" onclick="press('${c}')">${c}</button>`).join('')}</div>
+    <div class="keys dels"><button class="del" onclick="back()">１つ けす</button><button class="del" onclick="clr()">ぜんぶ けす</button></div>
+    <button onclick="menu()" style="margin-top:12px">やめる</button></div>`;
+  document.getElementById('padbox').append(pad);
+  refresh();
+}
+// 解は どちらから 入力しても よい
+function answer9(){ const p=cur(); if(!p.seq) return p.e; return p.seq[kind==='C'&&stage?1-first:stage][1]; }
+function advance9(msg){
+  if(stage<stages9().length-1){ stage++; input=''; draw9(); document.getElementById('fb').innerHTML=msg; return; }
+  if(!missed) score++;
+  finish(msg);
+}
+function check9(){
+  const p=cur(); let ok, why='';
+  if(p.seq){
+    const n=Number(input.replace('−','-'));
+    if(kind==='C'&&!stage){ first=p.seq.findIndex(v=>v[1]===n); ok=first>=0; }
+    else ok=n===answer9();
+  } else if(kind==='A'){ ok=same9(input,p.src) && !input.includes('(') && simplified8(input); if(same9(input,p.src)&&!ok) why='値は合っています。かっこをはずして、同類項をまとめよう。'; }
+  else if(kind==='B'){ ok=same9(input,p.src) && factored(input); if(same9(input,p.src)&&!ok) why='値は合っています。これ以上分けられない かけ算の形にしよう。'; }
+  else ok=input.startsWith('y=') && same9(input.slice(2),p.e.slice(2)) && /^−?([2-9]|[1-9]\d+)?x²$/.test(input.slice(2));
+  if(ok){
+    if(kind==='B'&&p.e.includes('²')&&!input.includes('²')) return think(t=>same9(t,p.src)&&factored(t),t=>!t.includes('²'),p.e,advance9,'もう少しわかりやすくできるよ！ 同じかっこは、まとめて書けるかな？');
+    return advance9('<p class="msg ok">せいかい！</p>');
+  }
+  missed=true;
+  document.getElementById('fb').innerHTML=`<p class="msg ng">もう一度。${why}</p><p class="hint">ヒント：考え方<br><b>${p.t}</b></p><button onclick="reveal()">こたえを見る</button>`;
+}
+function reveal9(){
+  missed=true;
+  const a=String(answer9()).replace(/^-/,'−');
+  if(kind==='C'&&!stage) first=0;
+  advance9(`<p class="msg">こたえは ${a} です。</p>`);
+}
 const NAMES={
   2:{A:'{図|ず}を {見|み}て {式|しき}を つくる',B:'□の {数|かず}を もとめる',C:'{文章題|ぶんしょうだい}'},
   3:{A:'{式|しき}に あらわす',B:'□の {数|かず}を もとめる',C:'{文章題|ぶんしょうだい}'},
   4:{A:'{表|ひょう}を {見|み}て {式|しき}を つくる',B:'あてはまる {数|かず}を もとめる',C:'{文章題|ぶんしょうだい}'},
   5:{A:'{表|ひょう}を {見|み}て {式|しき}を つくる',B:'{比例|ひれい}かな？',C:'{文章題|ぶんしょうだい}'},
   6:{A:'{文字|もじ}の {式|しき}を つくる',B:'{比例|ひれい}・{反比例|はんぴれい}',C:'{文章題|ぶんしょうだい}'},
-  7:{A:'文字式の計算',B:'一次方程式',C:'文章題',D:'比例・反比例のグラフ'}};
-const G={2:'{小2|しょうに}',3:'{小3|しょうさん}',4:'{小4|しょうよん}',5:'{小5|しょうご}',6:'{小6|しょうろく}',7:'中1'};
+  7:{E:'文字式の表し方',F:'式の値',A:'文字式の計算',G:'等式と不等式',B:'一次方程式',H:'比例式',C:'文章題',D:'比例・反比例のグラフ',I:'座標と変域'},
+  8:{A:'式の計算',F:'累乗をふくむ計算',K:'等式の変形',L:'文字を使った説明',B:'連立方程式',C:'連立方程式の文章題',D:'一次関数',G:'直線の式を求める',H:'交点と利用問題',E:'グラフから式',I:'式からグラフ',J:'切片と傾き'},9:{A:'式の展開',B:'因数分解',C:'二次方程式',D:'平方根と解の公式',E:'二次方程式の文章題',F:'y=ax²の式',G:'値・変化の割合・変域',H:'グラフから式',I:'式からグラフ'}};
+const G={2:'{小2|しょうに}',3:'{小3|しょうさん}',4:'{小4|しょうよん}',5:'{小5|しょうご}',6:'{小6|しょうろく}',7:'中1',8:'中2'};
 
 // 式を くらべる(+と×の 前後、=の 左右の 入れかえは 正解)
 function canon(s){
@@ -360,7 +737,7 @@ const yomi = v => String(v).replace('人','{人|にん}').replace('円','{円|�
   .replace(/(\d+|□)本/,(m,n)=>n+(/(^|\d)8$|^38$/.test(n)?'{本|ぽん}':'{本|ほん}'));
 
 function figure(p,label='ヒント：{図|ず}を {見|み}て みよう'){
-  if(p.t) return R(`<p class="hint">ヒント：ことばの {式|しき}<br><b>${p.t}</b></p>`);
+  if(p.t) return R(`<p class="hint">${grade===7&&kind!=='C'?'ヒント：考え方':'ヒント：ことばの {式|しき}'}<br><b>${p.t}</b></p>`);
   if(!p.h) return R('<p class="hint">ヒント：{式|しき}に {数|かず}を {入|い}れて、{順|じゅん}に {計算|けいさん}しよう。</p>');
   if(p.h[0]==='table') return table(p.h, label && label.replace('{図|ず}','{表|ひょう}'));
   const [type,total,x,y]=p.h;
@@ -392,20 +769,70 @@ let kind, i, step, input, score, missed, done, pad;
 
 function home(){
   app.innerHTML=R(`<div class="card"><p>{学年|がくねん}を えらぼう</p><div class="grades">${
-    ['小2','小3','小4','小5','小6','中1','中2','中3'].map((g,n)=>`<button ${n<6?`onclick="pick(${n+2})"`:'disabled'}>${g}${(n<6?['A','B','C',...(n===5?['D']:[])]:['-']).every(k=>marks[n+2+k])?'✓':''}</button>`).join('')
-  }</div><p>いまは {小2|しょうに}から {中1|ちゅういち}まで できます。</p></div>`);
+    ['小2','小3','小4','小5','小6','中1','中2','中3'].map((g,n)=>`<button ${n<8?`onclick="pick(${n+2})"`:'disabled'}>${g}${Object.keys([Q2,Q3,Q4,Q5,Q6,Q7,Q8,Q9][n]||{'-':0}).every(k=>marks[n+2+k])?'✓':''}</button>`).join('')
+  }</div><p>{小2|しょうに}から {中3|ちゅうさん}まで できます。</p></div>`);
 }
-function pick(g){grade=g;Q={2:Q2,3:Q3,4:Q4,5:Q5,6:Q6,7:Q7}[g];menu();}
+function pick(g){grade=g;Q={2:Q2,3:Q3,4:Q4,5:Q5,6:Q6,7:Q7,8:Q8,9:Q9}[g];menu();}
+// 中3:平方根の 計算
+{const o={...Q9}; for(const k in Q9) delete Q9[k]; Object.assign(Q9,{J:[
+  {q:'√12 を a√b の形にすると？',c:['2√3','4√3','3√2','2√6'],ans:'2√3',t:'12=2²×3。2乗の数は √ の外に出せる'},
+  {q:'√2×√8 を計算すると？',c:['4','√10','8','2√2'],ans:'4',t:'√a×√b=√(ab)。√16 になる'},
+  {q:'3√5+2√5 を計算すると？',c:['5√5','5√10','6√5','6√10'],ans:'5√5',t:'√ の中が同じときは、同類項のようにまとめる'},
+  {q:'√18−√8 を計算すると？',c:['√2','√10','5√2','1'],ans:'√2',t:'3√2−2√2 と直してから計算する'},
+  {q:'いちばん大きい数はどれ？',c:['√17','4','√15','3.9'],ans:'√17',t:'2乗して比べる'}]},o);}
+NAMES[9].J='平方根の計算';
+
+// プリント:今の しゅるいの 5問を 紙の 形に する
+function printSheet(k){
+  const blank='<p class="ansline">答え・式：</p>';
+  kind=k; order=Q[k].map((_,n)=>n); wrong=[]; score=0;
+  let html=R(`<h2>${NAMES[grade][k]}</h2><p>{名前|なまえ}：</p>`);
+  for(i=0;i<order.length;i++){
+    show();
+    const card=app.querySelector('.card').cloneNode(true);
+    card.querySelectorAll('.padhead,#padbox,.answer,#fb,.keys').forEach(e=>e.remove());
+    card.querySelectorAll('button').forEach(b=>{
+      if(b.textContent.includes('やめる')) return b.remove();
+      const d=document.createElement('div'); d.className='pchoice'; d.innerHTML='○ '+b.innerHTML; b.replaceWith(d);
+    });
+    const p=cur(), t=card.querySelector('#tries');
+    if(t){ t.previousElementSibling.remove(); t.previousElementSibling.remove(); t.remove(); }   // ためすボタンは 印刷しない
+    if(grade===8&&kind==='B') card.querySelector('p:last-of-type b').textContent='x と y の値を求めよう。';
+    if(grade<8&&kind==='C') card.querySelector('p:last-of-type b').innerHTML=R(grade===7?'方程式をつくって、xの値も求めよう。':'{式|しき}を つくって、'+(p.give?p.give+'の ときの '+p.ask+'も':'{答|こた}えも')+' もとめよう。');
+    if(grade===8&&kind==='C') card.querySelector('p:last-of-type b').textContent='式を2つつくり、x と y の値を求めよう。';
+    if(p.seq&&p.seq.length>1) card.querySelector('p:last-of-type b').textContent=p.seq.map(v=>v[0]).join('と ')+'を求めよう。';
+    html+=card.outerHTML+(card.querySelector('.pchoice')?'':R(blank));
+  }
+  let sheet=document.getElementById('sheet');
+  if(!sheet){ sheet=document.createElement('div'); sheet.id='sheet'; document.body.append(sheet); }
+  sheet.innerHTML=html; menu(); window.print();
+}
+
 function menu(){
   app.innerHTML=R(`<div class="card menu"><p>{問題|もんだい}の しゅるいを えらぼう(5{問|もん}ずつ)</p>${
     Object.keys(Q).map(k=>`<button onclick="start('${k}')">${NAMES[grade][k]}${mark(k)}</button>`).join('')
-  }<button onclick="home()">{学年|がくねん}えらびに もどる</button></div>
-${grade===7?`<div class="card learn"><h2>中1で学ぶこと</h2><ul>
-    <li><b>文字式の表し方</b><br>a×3 は 3a、x÷2 は x/2</li>
+  }${grade>2?`<button onclick="pick(${grade-1})">{前|まえ}の {学年|がくねん}(${G[grade-1]})へ</button>`:''}<button onclick="home()">{学年|がくねん}えらびに もどる</button>
+  <details><summary>プリントを {印刷|いんさつ}する</summary>${Object.keys(Q).map(k=>`<button onclick="printSheet('${k}')">🖨 ${NAMES[grade][k]}</button>`).join('')}</details></div>
+${grade===9?`<div class="card learn"><h2>中3で学ぶこと</h2><ul>
+    <li><b>平方根</b><br>√12=2√3、3√5+2√5=5√5</li>
+    <li><b>展開と因数分解</b><br>(x+2)(x+3) ⇄ x²+5x+6</li>
+    <li><b>二次方程式</b><br>因数分解・平方根・解の公式で解く</li>
+    <li><b>関数 y=ax²</b><br>グラフは放物線。変化の割合は一定でない</li>
+  </ul></div>`:grade===8?`<div class="card learn"><h2>中2で学ぶこと</h2><ul>
+    <li><b>式の利用</b><br>2x+y=5 → y=−2x+5、偶数は 2m</li>
+    <li><b>文字が2つある式の計算</b><br>(3x+2y)+(x−5y)=4x−3y</li>
+    <li><b>連立方程式</b><br>加減法・代入法で、文字を1つ消して解く</li>
+    <li><b>一次関数</b><br>y=ax+b(a：傾き・変化の割合、b：切片)</li>
+    <li><b>グラフ</b><br>切片を通り、傾きの分だけ進む直線</li>
+  </ul></div>`:grade===7?`<div class="card learn"><h2>中1で学ぶこと</h2><ul>
+    <li><b>文字式の表し方</b><br>a×3 は 3a、x÷2 は ${frac('x/2')}</li>
+    <li><b>式の値</b><br>文字に数を代入して計算する</li>
+    <li><b>等式と不等式</b><br>=、&lt;、&gt;、≦、≧ で関係を表す</li>
+    <li><b>比例式</b><br>a：b＝c：d なら ad＝bc</li>
     <li><b>同じ文字の項をまとめる</b><br>3a+2a=5a</li>
     <li><b>一次方程式</b><br>移項すると符号が変わる。2x+3=7 → 2x=4 → x=2</li>
     <li><b>比例</b><br>y=ax(aは負の数のこともある)</li>
-    <li><b>反比例</b><br>y=a/x</li>
+    <li><b>反比例</b><br>y=${frac('a/x')}</li>
   </ul></div>`:grade===6?`<div class="card learn"><h2>{小6|しょうろく}で {学|まな}ぶ こと</h2><ul>
     <li><b>□や△の かわりに {文字|もじ}を {使|つか}う</b><br>a×8、1000−x</li>
     <li><b>{文字|もじ}に {数|かず}を あてはめる</b><br>y=80×x で、xが 7なら y=560</li>
@@ -444,7 +871,8 @@ const mark=k=>marks[grade+k]?' ✓できた':'';
 function start(k,only){kind=k;order=shuffle(only?only.slice():Q[k].map((_,n)=>n));wrong=[];i=0;score=0;show();}
 function retry(){start(kind,wrong);}
 function show(){
-  step = kind==='B' ? 'num' : 'expr'; input=''; missed=false; done=false; pad=makePad(); draw();
+  stage=0; first=-1; tries=0; polish=null;
+  step = kind==='B'||grade===7&&(kind==='F'||kind==='H') ? 'num' : 'expr'; input=''; missed=false; done=false; pad=makePad(); draw();
 }
 // ぼうや 図形の 絵(3こ、三角形は 4この とき)
 function drawPic(t){
@@ -464,13 +892,16 @@ function drawPic(t){
   return R(`<figure><svg class="pic" viewBox="0 0 170 70" width="220" role="img" aria-label="□が${n}の ときの {図|ず}">${g}</svg><figcaption style="text-align:center;font-size:.85rem">(□が ${n}の とき)</figcaption></figure>`).replace(/aria-label="[^"]*"/,`aria-label="図"`);
 }
 function draw(){
+  if(grade===9) return cur().c ? drawPick() : cur().g ? drawGraphPick() : draw9();
+  if(grade===8) return 'EL'.includes(kind) ? drawPick() : kind==='I' ? drawGraphPick() : draw8();
+  if(grade===7&&'EGI'.includes(kind)) return drawPick();
   if(grade===7&&kind==='D') return drawFormula();
   if(grade===6&&kind==='B') return drawType();
   if(grade===5&&kind==='B') return drawChoice();
   const p=cur();
-  const text = grade===7&&kind!=='C' ? `<div class="screen">${kind==='A'?p.src:p.e}</div>` : kind==='B' && grade>=4 ? `<div class="screen">${p.e}</div><p><b>${p.give}の とき、${p.ask}は？</b></p>` : kind==='B' ? `<div class="screen">${p.e}</div>${grade===2?figure(p,''):''}<p>□に あてはまる {数|かず}は？</p>` : `<p>${p.q}</p>`+(grade===2&&kind==='A'||grade>=4&&kind==='A'?figure(p,''):'');
+  const text = grade===7&&kind!=='C' ? `<div class="screen">${kind==='A'?p.src:p.e}</div>`+(kind==='F'?`<p><b>${p.when} のとき、式の値は？</b></p>`:'') : kind==='B' && grade>=4 ? `<div class="screen">${p.e}</div><p><b>${p.give}の とき、${p.ask}は？</b></p>` : kind==='B' ? `<div class="screen">${p.e}</div>${grade===2?figure(p,''):''}<p>□に あてはまる {数|かず}は？</p>` : `<p>${p.q}</p>`+(grade===2&&kind==='A'||grade>=4&&kind==='A'?figure(p,''):'');
   const art = p.pic ? drawPic(p.pic) : '';
-  const ask = grade===7 ? `<p><b>${kind==='A'?'計算して、できるだけ簡単にしよう。':kind==='B'?'xの値を求めよう。':step==='expr'?'xを使った方程式をつくろう。':`式：${p.e}<br>xの値は？`}</b></p>` : kind==='B' ? '' : grade===6 ? `<p><b>${step==='expr'?'{文字|もじ}を つかった {式|しき}を つくろう。':`{式|しき}：${p.e}<br>${p.give?p.give+'の とき、':''}${p.ask}は？`}</b></p>` : grade>=4 ? `<p><b>${step==='expr'?'□と △を つかった {式|しき}を つくろう。':`{式|しき}：${p.e}<br>${p.give}の とき、${p.ask}は？`}</b></p>` : step==='expr' ? `<p><b>${grade===2?'□を もとめる {式|しき}を つくろう。':'□を つかった {式|しき}を つくろう。'}</b></p>` : `<p><b>{式|しき}：${p.e}<br>□に あてはまる {数|かず}は？</b></p>`;
+  const ask = grade===7&&kind==='F' ? '' : grade===7 ? `<p><b>${kind==='A'?'計算して、できるだけ簡単にしよう。':kind==='B'||kind==='H'?'xの値を求めよう。':step==='expr'?'xを使った方程式をつくろう。':`式：${p.e}<br>xの値は？`}</b></p>` : kind==='B' ? '' : grade===6 ? `<p><b>${step==='expr'?'{文字|もじ}を つかった {式|しき}を つくろう。':`{式|しき}：${p.e}<br>${p.give?p.give+'の とき、':''}${p.ask}は？`}</b></p>` : grade>=4 ? `<p><b>${step==='expr'?'□と △を つかった {式|しき}を つくろう。':`{式|しき}：${p.e}<br>${p.give}の とき、${p.ask}は？`}</b></p>` : step==='expr' ? `<p><b>${grade===2?'□を もとめる {式|しき}を つくろう。':'□を つかった {式|しき}を つくろう。'}</b></p>` : `<p><b>{式|しき}：${p.e}<br>□に あてはまる {数|かず}は？</b></p>`;
   const keys = step==='expr'
     ? (grade===7 ? ['7','8','9','(','4','5','6',')','1','2','3','−',kind==='A'?'a':'x','0',kind==='A'?'x':'=','+'] : grade===6 ? ['7','8','9','÷','4','5','6','×','1','2','3','−','a','0','x','+',...(kind==='C'?['y','(',')','=']:[])] : grade>=4 ? ['7','8','9','÷','4','5','6','×','1','2','3','−','□','0','△','+','(',')','='] : grade===2 ? ['7','8','9','4','5','6','1','2','3','+','0','−'] : ['7','8','9','÷','4','5','6','×','1','2','3','−','□','0','=','+'])
     : grade===7 ? ['7','8','9','4','5','6','1','2','3','−','0'] : ['7','8','9','4','5','6','1','2','3','0'];
@@ -479,8 +910,8 @@ function draw(){
     <div id="padbox"></div>
     <div class="answer"><div class="screen" id="scr" aria-live="polite"></div><button class="main" id="go" onclick="check()">こたえあわせ</button></div>
     <div id="fb"></div>
-    <div class="keys ${step==='num'||grade===2?'num':''}">${keys.map(c=>`<button ${grade>=4&&grade<6&&c==='='?'style="grid-column:span 2" ':''}class="${'□△axy'.includes(c)?'box':'÷×−+=()'.includes(c)?'op':''}" onclick="press('${c}')">${c}</button>`).join('')}
-      <button class="del" onclick="back()">１つ けす</button><button class="del" onclick="clr()">ぜんぶ けす</button></div>
+    <div class="keys ${step==='num'||grade===2?'num':''}">${keys.map(c=>`<button ${grade>=4&&grade<6&&c==='='?'style="grid-column:span 2" ':''}class="${'□△axy'.includes(c)?'box':'÷×−+=()'.includes(c)?'op':''}" onclick="press('${c}')">${c}</button>`).join('')}</div>
+    <div class="keys dels"><button class="del" onclick="back()">１つ けす</button><button class="del" onclick="clr()">ぜんぶ けす</button></div>
     ${grade===3&&step==='num'?'<p>□に {数|かず}を {入|い}れて ためせるよ。</p><button onclick="tryNum()">この {数|かず}で ためす</button><div id="tries"></div>':''}
     <button onclick="menu()" style="margin-top:12px">やめる</button></div>`);
   document.getElementById('padbox').append(pad);   // 同じ問題の間は、書いたものを残す
@@ -507,21 +938,51 @@ function tryNum(){
   document.getElementById('tries').insertAdjacentHTML('beforeend',R(`<p>□が ${v} → ${l} = ${shown}　${mark}</p>`));
   input=''; refresh();
 }
+// 正しいけれど もっと わかりやすく できる とき:見本は 出さず、自分で 書き直す
+let polish=null;
+const HINT_NUM='もう すこし わかりやすく できるよ！ もっと 小さい {数|かず}で {書|か}けるかな？';
+function think(ok,big,base,go,ask=HINT_NUM){
+  polish={ok,big,base,go,ask}; input=''; refresh(); polishMsg('その {式|しき}も {正|ただ}しいよ。');
+}
+function polishMsg(head){
+  const f=grade>=7?t=>t.replace(/\{([^|{}]+)\|[^}]+\}/g,'$1'):R;   // 中学は ふりがななし
+  document.getElementById('fb').innerHTML=f(`<p class="msg ok">${head}</p><p class="msg">${polish.ask}</p><button onclick="endPolish(false)">このまま つぎへ</button> <button onclick="endPolish(true)">れいを {見|み}る</button>`);
+}
+function endPolish(show){
+  const {base,go}=polish; polish=null;
+  go('<p class="msg ok">せいかい！</p>'+(show?`<p class="msg">れい：${base}</p>`:''));
+}
+function checkPolish(){
+  if(!polish.ok(input)) return polishMsg('その {式|しき}は、{意味|いみ}が かわって いるよ。');
+  if(polish.big(input)){ input=''; refresh(); return polishMsg('{正|ただ}しいよ。あと {少|すこ}し！'); }
+  const {go}=polish; polish=null; go('<p class="msg ok">わかりやすく できたね！</p>');
+}
 function check(){
   if(done||!input) return;
+  if(polish) return checkPolish();
+  if(grade===8) return check8();
+  if(grade===9) return check9();
   const p=cur(), fb=document.getElementById('fb');
   const ok = step==='expr' ? (grade===7 ? check7(input,p) : grade===6 ? sameLetters(input,p.e) : grade>=4 ? sameRelation(input,p.e) : canon(input)===canon(p.e)) : Number(input.replace('−','-'))===p.n;
   if(!ok){
     missed=true;
     const why = step==='expr'
       ? grade===7 ? (kind==='A' ? (sameValue(input,p.e)?'値は合っています。もっと簡単な形にしよう。':'項や符号を確かめよう。') : '等しい数量を見つけて、=で結ぼう。') : grade===6 ? 'ことばの {式|しき}に {文字|もじ}や {数|かず}を あてはめよう。' : grade>=4 ? '□と △を 1つずつ つかって、{表|ひょう}に あう {式|しき}に しよう。' : grade===2 ? 'たし{算|ざん}か ひき{算|ざん}か、{図|ず}で {考|かんが}えよう。' : (input.includes('□') ? 'お{話|はなし}の じゅんに {式|しき}に してみよう。' : '□を つかって {式|しき}を つくろう。')
-      : grade<4 ? '□に {数|かず}を {入|い}れて たしかめよう。'
+      : grade===7&&kind==='F' ? '負の数は( )をつけて代入しよう。' : grade===7&&kind==='H' ? '外側の項の積と、内側の項の積は等しいことを使おう。' : grade<4 ? '□に {数|かず}を {入|い}れて たしかめよう。'
       : p.give ? `{式|しき}の ${p.give.split('が')[0]}に ${p.give.match(/\d+/)[0]}を {入|い}れて、${p.ask}を {計算|けいさん}しよう。` : '{式|しき}の xに {数|かず}を {入|い}れて たしかめよう。';
     fb.innerHTML=R(`<p class="msg ng">もう{一度|いちど}。${why}</p>`)+figure(p)
       +R(`<button onclick="reveal()">こたえを {見|み}る</button>`);
     return;
   }
   const times=t=>(t.match(/(□|\d+)×(□|\d+)/)||[''])[0];
+  const go=msg=>{
+    if(kind==='C' && step==='expr'){ step='num'; input=''; draw();
+      document.getElementById('fb').innerHTML=R(msg+'<p class="msg ok">つぎは こたえです。</p>'); return; }
+    if(!missed) score++;
+    finish(msg);
+  };
+  if(((grade===6&&kind==='C')||(grade===7&&p.e.includes('='))) && step==='expr' && bigger(input,p.e))
+    return think(t=>grade===6?sameLetters(t,p.e):check7(t,p),t=>bigger(t,p.e),p.e,go);
   const note = grade===3 && step==='expr' && times(input)!==times(p.e)
     ? `<p class="msg">「1つ{分|ぶん}×いくつ{分|ぶん}」の じゅんで {書|か}くと ${times(p.e)} だよ。</p>` : '';
   if(kind==='C' && step==='expr'){ step='num'; input=''; draw();
@@ -530,6 +991,8 @@ function check(){
   finish('<p class="msg ok">せいかい！</p>'+note);
 }
 function reveal(){
+  if(grade===8) return reveal8();
+  if(grade===9) return reveal9();
   const p=cur(); missed=true;
   if(kind==='C' && step==='expr'){ step='num'; input=''; draw(); return; }
   finish(`<p class="msg">こたえは ${step==='expr'?p.e:String(p.n).replace('-','−')} です。</p>`);
@@ -551,7 +1014,7 @@ document.addEventListener('keydown',e=>{
   if(!document.getElementById('scr')||e.ctrlKey||e.metaKey||e.altKey) return;
   if(e.key==='Enter'){e.preventDefault(); if(done) next(); else check(); return;}
   if(e.key==='Backspace'){e.preventDefault(); back(); return;}
-  const c={'-':'−','*':'×','/':'÷',s:'□',t:'△'}[e.key]||e.key;
+  const c={'-':'−','*':'×','/':'÷',s:'□',t:'△','^':'²'}[e.key]||e.key;
   const b=[...document.querySelectorAll('.keys button')].find(b=>b.textContent===c);
   if(b){e.preventDefault(); press(c);}
 });
